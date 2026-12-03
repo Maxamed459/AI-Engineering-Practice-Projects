@@ -1,36 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { useEffect, useRef } from "react";
 import { useChat } from "./useChat.js";
-import Itinerary from "./Itinerary.jsx";
-
-const SUGGESTIONS = [
-  "Fadlan iga qor safar 3 maalmood ah oo Jazeera ah",
-  "Meesaha ugu quruxda badan Soomaaliya?",
-  "Safar qoys oo Berbera ah, miyaa ila talin kartaa?",
-  "Waa maxay waqtiga ugu fiican ee loo safro Laas Geel?",
-];
-
-function Message({ role, content, itinerary }) {
-  return (
-    <div className={`row ${role}`}>
-      <div className={`bubble ${role}`}>
-        {role === "assistant" ? (
-          <>
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
-            {itinerary && <Itinerary data={itinerary} />}
-          </>
-        ) : (
-          <p>{content}</p>
-        )}
-      </div>
-    </div>
-  );
-}
+import { useLanguage } from "./i18n/LanguageContext.jsx";
+import Header from "./components/Header.jsx";
+import Message from "./components/Message.jsx";
+import Composer from "./components/Composer.jsx";
+import { Waypoints } from "lucide-react";
 
 export default function App() {
-  const { messages, loading, error, send, retry, clearChat } = useChat();
-  const [input, setInput] = useState("");
+  const { language, t } = useLanguage();
+  const { messages, loading, error, send, retry, clearChat } =
+    useChat(language);
   const bottomRef = useRef(null);
 
   // Scroll down when a new message arrives.
@@ -38,66 +17,53 @@ export default function App() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, error]);
 
-  function handleSubmit(e) {
-    e.preventDefault();
-    if (!input.trim() || loading) return;
-    send(input);
-    setInput("");
-  }
-
-  // Enter sends. Shift+Enter makes a new line.
-  function handleKeyDown(e) {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
-  }
-
   const isEmpty = messages.length === 0;
   const lastIsUser =
     messages.length > 0 && messages[messages.length - 1].role === "user";
+  const suggestions = t("suggestions"); // an array, in the current language
 
   return (
     <div className="app">
-      <header className="header">
-        <div>
-          <h1>Somali Tour Guide</h1>
-          <p>Kaaliyaha safarka iyo nasashada Soomaaliya</p>
-        </div>
-        {!isEmpty && (
-          <button className="ghost" onClick={clearChat} disabled={loading}>
-            Wada-hadal cusub
-          </button>
-        )}
-      </header>
+      <Header showNewChat={!isEmpty} onNewChat={clearChat} disabled={loading} />
 
-      <main className="chat">
+      <main
+        className="chat"
+        role="log"
+        aria-live="polite"
+        aria-label={t("chatLabel")}
+      >
         {isEmpty && (
           <div className="welcome">
-            <h2>Soo dhawoow! 👋</h2>
-            <p>
-              Waxaan kaa caawin karaa qorshaynta safarkaaga iyo meelaha
-              nasashada ee Soomaaliya. Dooro su'aal ama qor mid cusub.
+            <p className="hero-title" aria-hidden="true">
+              {t("appName")}
             </p>
             <div className="suggestions">
-              {SUGGESTIONS.map((text) => (
-                <button key={text} onClick={() => send(text)}>
-                  {text}
-                </button>
-              ))}
+              {Array.isArray(suggestions) &&
+                suggestions.map((text) => (
+                  <button key={text} type="button" onClick={() => send(text)}>
+                    {text}
+                  </button>
+                ))}
             </div>
           </div>
         )}
 
         {messages.map((m) => (
-          <Message key={m.id} role={m.role} content={m.content} />
+          <Message
+            key={m.id}
+            role={m.role}
+            content={m.content}
+            itinerary={m.itinerary}
+          />
         ))}
 
         {loading && (
           <div className="row assistant">
+            <Waypoints className="avatar" aria-hidden="true" />
             <div
               className="bubble assistant typing"
-              aria-label="Waa la qorayaa"
+              role="status"
+              aria-label={t("typing")}
             >
               <span />
               <span />
@@ -108,10 +74,10 @@ export default function App() {
 
         {error && (
           <div className="error" role="alert">
-            <span>{error}</span>
+            <span>{t(`errors.${error}`)}</span>
             {lastIsUser && (
-              <button onClick={retry} disabled={loading}>
-                Mar kale isku day
+              <button type="button" onClick={retry} disabled={loading}>
+                {t("retry")}
               </button>
             )}
           </div>
@@ -120,19 +86,7 @@ export default function App() {
         <div ref={bottomRef} />
       </main>
 
-      <form className="composer" onSubmit={handleSubmit}>
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Qor su'aashaada halkan..."
-          rows={1}
-          maxLength={4000}
-        />
-        <button type="submit" disabled={loading || !input.trim()}>
-          Dir
-        </button>
-      </form>
+      <Composer onSend={send} disabled={loading} />
     </div>
   );
 }
