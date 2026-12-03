@@ -13,7 +13,9 @@ function loadMessages() {
   }
 }
 
-export function useChat() {
+// language: "so" or "en". It is sent to the backend with every request.
+// `error` is a CODE (for example "NETWORK"). The UI translates it.
+export function useChat(language) {
   const [messages, setMessages] = useState(loadMessages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -31,13 +33,13 @@ export function useChat() {
     setError("");
     setLoading(true);
     try {
-      const { reply, itinerary } = await sendChat(history);
+      const { reply, itinerary } = await sendChat(history, language);
       setMessages([
         ...history,
         { id: crypto.randomUUID(), role: "assistant", content: reply, itinerary },
       ]);
     } catch (err) {
-      setError(err.message);
+      setError(err.code || "SERVER");
     } finally {
       setLoading(false);
     }
